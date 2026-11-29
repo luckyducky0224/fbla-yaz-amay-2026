@@ -1,0 +1,1711 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Explore Central Florida</title>
+
+  <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
+
+  <style>
+    :root {
+      --navy: #123b5d;
+      --blue: #3d91c9;
+      --blue-dark: #2677ad;
+      --sky: #d9eff8;
+      --pale-blue: #edf7fb;
+      --cream: #f6f0e5;
+      --coral: #e98773;
+      --gold: #e5a93c;
+      --ink: #263b4a;
+      --muted: #617482;
+      --white: #ffffff;
+      --shadow: 0 12px 30px rgba(18, 59, 93, 0.10);
+    }
+
+    * {
+      margin: 0;
+      padding: 0;
+      box-sizing: border-box;
+      scroll-behavior: smooth;
+    }
+
+    body {
+      font-family: Arial, sans-serif;
+      background: var(--cream);
+      color: var(--ink);
+      line-height: 1.6;
+    }
+
+    a { transition: 0.25s ease; }
+
+    #confetti-canvas {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      pointer-events: none;
+      z-index: 9999;
+    }
+
+    /* NAVIGATION */
+    .navbar {
+      background: var(--navy);
+      padding: 17px 6%;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 24px;
+      position: sticky;
+      top: 0;
+      z-index: 1000;
+      box-shadow: 0 4px 18px rgba(12, 39, 61, 0.18);
+    }
+
+    .logo {
+      color: var(--white);
+      font-size: 22px;
+      font-weight: 800;
+      letter-spacing: 0.3px;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .logo::before {
+      content: "✦";
+      color: var(--coral);
+      margin-right: 9px;
+    }
+
+    .nav-links {
+      display: flex;
+      gap: 10px;
+      list-style: none;
+      align-items: center;
+    }
+
+    .nav-links > li { position: relative; }
+
+    .nav-links > li > a,
+    .dropdown-toggle {
+      color: #eef8fc;
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 9px 14px;
+      border-radius: 999px;
+      background: transparent;
+      border: none;
+      font-family: inherit;
+      cursor: pointer;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      transition: 0.25s ease;
+    }
+
+    .nav-links > li > a:hover,
+    .dropdown-toggle:hover,
+    .dropdown.open .dropdown-toggle {
+      color: var(--white);
+      background: rgba(255,255,255,0.14);
+    }
+
+    .dropdown-arrow {
+      font-size: 11px;
+      transition: transform 0.2s ease;
+    }
+
+    .dropdown:hover .dropdown-arrow,
+    .dropdown.open .dropdown-arrow {
+      transform: rotate(180deg);
+    }
+
+    .dropdown-menu {
+      position: absolute;
+      top: calc(100% + 10px);
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      background: var(--white);
+      min-width: 195px;
+      border-radius: 14px;
+      padding: 8px;
+      list-style: none;
+      box-shadow: 0 14px 32px rgba(18, 59, 93, 0.18);
+      border: 1px solid rgba(18, 59, 93, 0.08);
+      opacity: 0;
+      visibility: hidden;
+      transition: opacity 0.2s ease, transform 0.2s ease, visibility 0.2s;
+      z-index: 1100;
+    }
+
+    .dropdown-menu::before {
+      content: "";
+      position: absolute;
+      top: -12px;
+      left: 0;
+      width: 100%;
+      height: 12px;
+    }
+
+    .dropdown:hover .dropdown-menu,
+    .dropdown.open .dropdown-menu {
+      opacity: 1;
+      visibility: visible;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .dropdown-menu li a {
+      display: block;
+      color: var(--navy);
+      text-decoration: none;
+      font-size: 14px;
+      font-weight: 700;
+      padding: 10px 14px;
+      border-radius: 9px;
+      white-space: nowrap;
+    }
+
+    .dropdown-menu li a:hover {
+      background: var(--pale-blue);
+      color: var(--blue-dark);
+    }
+
+    /* 3 VERTICAL COLUMNS SIDE-BY-SIDE HERO (SKYLINE | SUNSET PALMS | THEME PARK) */
+    .hero {
+      position: relative;
+      isolation: isolate;
+      overflow: hidden;
+      text-align: center;
+      padding: 145px 20px 140px;
+      background: var(--navy);
+    }
+
+    .hero-panels {
+      position: absolute;
+      inset: 0;
+      z-index: -2;
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      grid-template-rows: 1fr;
+      gap: 0;
+    }
+
+    .hero-panel {
+      width: 100%;
+      height: 100%;
+      background-size: cover;
+    }
+
+    .hero-panel.skyline {
+      background-image: url('https://commons.wikimedia.org/wiki/Special:FilePath/Lake_Eola_and_Orlando_skyline.jpg?width=900');
+      background-position: center 45%;
+    }
+
+    .hero-panel.sunset {
+      background-image: url('https://images.unsplash.com/photo-1507525428034-b723cf961d3e?auto=format&fit=crop&w=900&q=80');
+      background-position: center;
+    }
+
+    .hero-panel.themepark {
+      background-image: url('https://commons.wikimedia.org/wiki/Special:FilePath/Cinderella_Castle,_Magic_Kingdom_Walt_Disney_World_(2024).jpg?width=900');
+      background-position: center 32%;
+    }
+
+    .hero::after {
+      content: "";
+      position: absolute;
+      inset: 0;
+      z-index: -1;
+      background: linear-gradient(
+        180deg,
+        rgba(18, 59, 93, 0.40) 0%,
+        rgba(18, 59, 93, 0.65) 50%,
+        rgba(18, 59, 93, 0.48) 100%
+      );
+    }
+
+    .hero h1 {
+      color: var(--white);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(38px, 5vw, 58px);
+      line-height: 1.12;
+      margin-bottom: 20px;
+      letter-spacing: -1px;
+      text-shadow: 0 3px 18px rgba(10, 32, 52, 0.85);
+    }
+
+    .hero p {
+      color: #ffffff;
+      font-size: 18.5px;
+      font-weight: 500;
+      max-width: 680px;
+      margin: auto;
+      line-height: 1.8;
+      text-shadow: 0 2px 14px rgba(10, 32, 52, 0.9);
+    }
+
+    .hero a {
+      display: inline-block;
+      margin-top: 30px;
+      padding: 14px 29px;
+      background: var(--coral);
+      color: var(--white);
+      text-decoration: none;
+      border-radius: 999px;
+      font-weight: 700;
+      box-shadow: 0 8px 20px rgba(12, 39, 61, 0.45);
+    }
+
+    .hero a:hover {
+      background: var(--navy);
+      transform: translateY(-2px);
+      box-shadow: 0 10px 24px rgba(12, 39, 61, 0.55);
+    }
+
+    /* GENERAL SECTIONS */
+    section {
+      padding: 76px 8%;
+      scroll-margin-top: 82px;
+    }
+
+    .section-title {
+      text-align: center;
+      color: var(--navy);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(29px, 3vw, 37px);
+      line-height: 1.2;
+      margin-bottom: 17px;
+    }
+
+    .section-title::after {
+      content: "";
+      display: block;
+      width: 54px;
+      height: 4px;
+      background: var(--coral);
+      border-radius: 99px;
+      margin: 15px auto 0;
+    }
+
+    .section-description {
+      text-align: center;
+      color: var(--muted);
+      line-height: 1.8;
+      margin: 0 auto 36px;
+      max-width: 690px;
+      font-size: 15.5px;
+    }
+
+    /* MAP */
+    #map-section { background: var(--cream); }
+
+    #map {
+      height: 550px;
+      width: 100%;
+      border: 5px solid var(--white);
+      border-radius: 20px;
+      z-index: 1;
+      box-shadow: var(--shadow);
+      outline: 1px solid rgba(18,59,93,0.08);
+    }
+
+    .city-popup {
+      width: 200px;
+      text-align: center;
+    }
+
+    .city-popup h2 {
+      color: var(--navy);
+      margin-bottom: 8px;
+      font-size: 19px;
+    }
+
+    .city-popup p {
+      font-size: 14px;
+      line-height: 1.5;
+      color: var(--ink);
+    }
+
+    .city-dot {
+      background: var(--coral);
+      border: 3px solid white;
+      border-radius: 50%;
+      box-shadow: 0 2px 9px rgba(18,59,93,0.45);
+      width: 17px;
+      height: 17px;
+    }
+
+    /* CITY CARDS */
+    #cities { background: var(--pale-blue); }
+
+    .city-container {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 24px;
+      margin-top: 38px;
+    }
+
+    .city-card {
+      position: relative;
+      overflow: hidden;
+      background: var(--white);
+      border-radius: 17px;
+      border: 1px solid rgba(61,145,201,0.12);
+      border-top: 5px solid var(--blue);
+      box-shadow: 0 7px 22px rgba(18,59,93,0.07);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .city-card:nth-child(even) { border-top-color: var(--coral); }
+
+    .city-card:hover {
+      transform: translateY(-7px);
+      box-shadow: 0 15px 30px rgba(18,59,93,0.13);
+    }
+
+    .city-card-img {
+      width: 100%;
+      height: 170px;
+      object-fit: cover;
+      display: block;
+      background: var(--sky);
+      transition: transform 0.35s ease;
+    }
+
+    .city-card:hover .city-card-img {
+      transform: scale(1.05);
+    }
+
+    .city-card-body {
+      padding: 22px 24px 26px;
+    }
+
+    .city-card h3 {
+      color: var(--navy);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 22px;
+      margin-bottom: 10px;
+    }
+
+    .city-card p {
+      color: var(--muted);
+      line-height: 1.75;
+      font-size: 14px;
+    }
+
+    /* ATTRACTIONS */
+    .attractions-section { background: var(--cream); }
+
+    .attraction-city { margin-top: 46px; }
+
+    .attraction-city h3 {
+      color: var(--navy);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 25px;
+      margin-bottom: 18px;
+      padding: 0 0 10px 14px;
+      border-bottom: 2px solid #c7e2ef;
+      border-left: 5px solid var(--coral);
+    }
+
+    .attraction-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(250px, 1fr));
+      gap: 20px;
+      align-items: stretch;
+    }
+
+    .attraction-card {
+      background: var(--white);
+      border-radius: 15px;
+      overflow: hidden;
+      border: 1px solid rgba(18,59,93,0.07);
+      box-shadow: 0 6px 18px rgba(18,59,93,0.07);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+      display: flex;
+      flex-direction: column;
+    }
+
+    .attraction-card:hover {
+      transform: translateY(-5px);
+      box-shadow: 0 14px 27px rgba(18,59,93,0.13);
+    }
+
+    .attraction-img-wrap {
+      width: 100%;
+      height: 165px;
+      overflow: hidden;
+      background: var(--sky);
+    }
+
+    .attraction-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transition: transform 0.35s ease;
+    }
+
+    .attraction-card:hover .attraction-img {
+      transform: scale(1.06);
+    }
+
+    .attraction-card-body {
+      padding: 16px 20px 20px;
+    }
+
+    .attraction-card h4 {
+      color: var(--navy);
+      font-size: 16.5px;
+      line-height: 1.35;
+      margin-bottom: 6px;
+    }
+
+    .attraction-card p {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    /* FLORIDA TRAVEL TIPS */
+    #travel-tips { background: var(--pale-blue); }
+
+    .travel-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+      gap: 22px;
+      max-width: 1100px;
+      margin: 38px auto 0;
+    }
+
+    .travel-card {
+      background: var(--white);
+      padding: 26px 25px;
+      border-radius: 17px;
+      border: 1px solid rgba(61,145,201,0.12);
+      border-top: 5px solid var(--blue);
+      box-shadow: 0 7px 22px rgba(18,59,93,0.07);
+    }
+
+    .travel-card:nth-child(2) { border-top-color: var(--coral); }
+    .travel-card:nth-child(3) { border-top-color: var(--gold); }
+
+    .travel-card h3 {
+      color: var(--navy);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 22px;
+      margin-bottom: 12px;
+    }
+
+    .travel-card p,
+    .travel-card li {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.7;
+    }
+
+    .travel-card ul {
+      padding-left: 19px;
+      margin-top: 8px;
+    }
+
+    .travel-card li { margin-bottom: 5px; }
+
+    .weather-link {
+      display: inline-block;
+      margin-top: 16px;
+      padding: 11px 18px;
+      background: var(--blue);
+      color: var(--white);
+      text-decoration: none;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .weather-link:hover { background: var(--navy); }
+
+    /* EVENT SPOTLIGHT & MORE EVENTS */
+    #event-spotlight {
+      background: var(--pale-blue);
+      position: relative;
+      overflow: hidden;
+    }
+
+    .spotlight-card {
+      max-width: 900px;
+      margin: 0 auto;
+      background: var(--white);
+      border-radius: 22px;
+      overflow: hidden;
+      border: 1px solid rgba(18, 59, 93, 0.08);
+      border-top: 6px solid var(--gold);
+      box-shadow: var(--shadow);
+      position: relative;
+    }
+
+    .spotlight-banner {
+      width: 100%;
+      height: 270px;
+      object-fit: cover;
+      object-position: center 45%;
+      display: block;
+      background: var(--sky);
+    }
+
+    .spotlight-content {
+      padding: 34px 36px 38px;
+    }
+
+    .spotlight-header {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      margin-bottom: 16px;
+    }
+
+    .spotlight-badge {
+      display: inline-block;
+      background: #fdf3dc;
+      color: #9e6b10;
+      font-size: 12px;
+      font-weight: 800;
+      letter-spacing: 0.6px;
+      text-transform: uppercase;
+      padding: 6px 14px;
+      border-radius: 999px;
+      border: 1px solid rgba(229, 169, 60, 0.4);
+    }
+
+    .spotlight-meta {
+      color: var(--blue-dark);
+      font-size: 14px;
+      font-weight: 700;
+    }
+
+    .spotlight-card h3 {
+      color: var(--navy);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(24px, 3vw, 31px);
+      margin-bottom: 14px;
+    }
+
+    .spotlight-intro {
+      color: var(--ink);
+      font-size: 15.5px;
+      line-height: 1.75;
+      margin-bottom: 26px;
+    }
+
+    .spotlight-highlights {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(210px, 1fr));
+      gap: 16px;
+      margin-bottom: 28px;
+    }
+
+    .highlight-box {
+      background: var(--pale-blue);
+      padding: 18px;
+      border-radius: 14px;
+      border-left: 4px solid var(--coral);
+    }
+
+    .highlight-box h4 {
+      color: var(--navy);
+      font-size: 15.5px;
+      margin-bottom: 5px;
+    }
+
+    .highlight-box p {
+      color: var(--muted);
+      font-size: 13.5px;
+      line-height: 1.55;
+      margin: 0;
+    }
+
+    .spotlight-footer { text-align: center; }
+
+    .celebrate-btn {
+      background: var(--coral);
+      color: var(--white);
+      border: none;
+      padding: 12px 24px;
+      border-radius: 999px;
+      font-size: 14px;
+      font-weight: 700;
+      cursor: pointer;
+      box-shadow: 0 6px 15px rgba(233, 135, 115, 0.35);
+      transition: transform 0.2s ease, background 0.2s ease;
+    }
+
+    .celebrate-btn:hover {
+      background: var(--navy);
+      transform: translateY(-2px);
+      box-shadow: 0 8px 18px rgba(18, 59, 93, 0.25);
+    }
+
+    .more-events-wrapper {
+      max-width: 1100px;
+      margin: 54px auto 0;
+    }
+
+    .more-events-title {
+      text-align: center;
+      color: var(--navy);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: clamp(23px, 2.5vw, 28px);
+      margin-bottom: 10px;
+    }
+
+    .more-events-subtitle {
+      text-align: center;
+      color: var(--muted);
+      font-size: 15px;
+      margin-bottom: 28px;
+    }
+
+    .events-grid {
+      display: grid;
+      grid-template-columns: repeat(auto-fit, minmax(235px, 1fr));
+      gap: 20px;
+    }
+
+    .event-card {
+      background: var(--white);
+      padding: 24px 22px;
+      border-radius: 17px;
+      border: 1px solid rgba(18, 59, 93, 0.08);
+      border-top: 5px solid var(--blue);
+      box-shadow: 0 7px 22px rgba(18, 59, 93, 0.07);
+      transition: transform 0.25s ease, box-shadow 0.25s ease;
+    }
+
+    .event-card:nth-child(2) { border-top-color: var(--coral); }
+    .event-card:nth-child(3) { border-top-color: var(--gold); }
+    .event-card:nth-child(4) { border-top-color: var(--navy); }
+
+    .event-card:hover {
+      transform: translateY(-6px);
+      box-shadow: 0 14px 28px rgba(18, 59, 93, 0.13);
+    }
+
+    .event-tag {
+      display: inline-block;
+      background: var(--pale-blue);
+      color: var(--blue-dark);
+      font-size: 11.5px;
+      font-weight: 800;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
+      padding: 4px 11px;
+      border-radius: 999px;
+      margin-bottom: 12px;
+    }
+
+    .event-card h4 {
+      color: var(--navy);
+      font-family: Georgia, "Times New Roman", serif;
+      font-size: 19px;
+      line-height: 1.3;
+      margin-bottom: 8px;
+    }
+
+    .event-card p {
+      color: var(--muted);
+      font-size: 14px;
+      line-height: 1.6;
+      margin: 0;
+    }
+
+    /* ABOUT */
+    .about {
+      background: linear-gradient(135deg, var(--sky), #eef7f9);
+      text-align: center;
+    }
+
+    .about p {
+      max-width: 740px;
+      margin: auto;
+      color: #36566b;
+      line-height: 1.9;
+      font-size: 16px;
+    }
+
+    /* SOURCES */
+    #sources { background: var(--pale-blue); }
+
+    .sources-table {
+      width: 100%;
+      max-width: 850px;
+      margin: 0 auto;
+      border-collapse: separate;
+      border-spacing: 0;
+      background: var(--white);
+      border-radius: 16px;
+      overflow: hidden;
+      box-shadow: var(--shadow);
+    }
+
+    .sources-table th,
+    .sources-table td {
+      padding: 13px 20px;
+      text-align: left;
+      border-bottom: 1px solid #e7eef2;
+      line-height: 1.4;
+    }
+
+    .sources-table th {
+      background: var(--navy);
+      color: var(--white);
+      font-size: 13px;
+      letter-spacing: 0.3px;
+      text-transform: uppercase;
+    }
+
+    .sources-table tr:last-child td { border-bottom: none; }
+
+    .sources-table tbody tr:not(.source-category):hover td {
+      background: #f5fbfe;
+    }
+
+    .sources-table td:first-child {
+      color: var(--ink);
+      font-weight: 700;
+    }
+
+    .sources-table td:last-child {
+      width: 110px;
+      text-align: right;
+    }
+
+    .sources-table a {
+      display: inline-block;
+      color: var(--blue-dark);
+      font-size: 13px;
+      font-weight: 700;
+      text-decoration: none;
+      white-space: nowrap;
+    }
+
+    .sources-table a:hover {
+      color: var(--coral);
+      text-decoration: underline;
+    }
+
+    .source-category td {
+      background: #d9eff8;
+      color: var(--navy);
+      font-weight: 800;
+      font-size: 13px;
+      letter-spacing: 0.5px;
+      text-transform: uppercase;
+      padding: 11px 20px;
+    }
+
+    /* FOOTER */
+    footer {
+      background: var(--navy);
+      color: #eaf5fa;
+      text-align: center;
+      padding: 28px 20px;
+      font-size: 14px;
+      letter-spacing: 0.3px;
+    }
+
+    /* MOBILE */
+    @media (max-width: 760px) {
+      .navbar {
+        flex-direction: column;
+        gap: 13px;
+        padding: 15px 18px;
+      }
+
+      .nav-links {
+        gap: 6px;
+        flex-wrap: wrap;
+        justify-content: center;
+      }
+
+      .nav-links > li > a,
+      .dropdown-toggle {
+        font-size: 13px;
+        padding: 8px 11px;
+      }
+
+      section { padding: 58px 6%; }
+      .hero { padding: 95px 20px; }
+      .hero p { font-size: 16px; }
+      #map { height: 420px; }
+      .spotlight-banner { height: 200px; }
+      .spotlight-content { padding: 24px 20px 28px; }
+
+      .sources-table th,
+      .sources-table td {
+        padding: 11px 10px;
+        font-size: 12px;
+      }
+    }
+
+    @media (max-width: 420px) {
+      .nav-links { gap: 4px; }
+
+      .nav-links > li > a,
+      .dropdown-toggle {
+        font-size: 12px;
+        padding: 7px 9px;
+      }
+
+      .sources-table th,
+      .sources-table td {
+        padding: 9px 7px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <canvas id="confetti-canvas"></canvas>
+
+  <!-- NAVIGATION -->
+  <nav class="navbar">
+    <a href="#home" class="logo">Central Florida</a>
+
+    <ul class="nav-links">
+      <li><a href="#home">Home</a></li>
+
+      <li class="dropdown" id="explore-dropdown">
+        <button type="button" class="dropdown-toggle" aria-expanded="false">
+          Explore <span class="dropdown-arrow">▼</span>
+        </button>
+
+        <ul class="dropdown-menu">
+          <li><a href="#map-section">Interactive Map</a></li>
+          <li><a href="#cities">Cities</a></li>
+          <li><a href="#attractions">Attractions</a></li>
+          <li><a href="#travel-tips">Florida Travel Tips</a></li>
+          <li><a href="#event-spotlight" id="spotlight-nav-link">Event Spotlight</a></li>
+        </ul>
+      </li>
+
+      <li><a href="#about">About</a></li>
+      <li><a href="#sources">Sources</a></li>
+    </ul>
+  </nav>
+
+  <!-- HOME (3 VERTICAL COLUMNS SIDE-BY-SIDE: SKYLINE | SUNSET PALMS | THEME PARK) -->
+  <section class="hero" id="home">
+    <div class="hero-panels" aria-hidden="true">
+      <div class="hero-panel skyline"></div>
+      <div class="hero-panel sunset"></div>
+      <div class="hero-panel themepark"></div>
+    </div>
+
+    <h1>Explore Central Florida!</h1>
+    <p>
+      Welcome to Central Florida! Discover some of the region's
+      most interesting cities, explore their locations, and learn
+      what makes each one special.
+    </p>
+    <a href="#map-section">Explore the Map</a>
+  </section>
+
+  <!-- MAP -->
+  <section id="map-section">
+    <h2 class="section-title">Explore the Map</h2>
+    <p class="section-description">
+      Hover over a city marker to discover a short description
+      of that city. You can also zoom in and out to explore the area!
+    </p>
+    <div id="map"></div>
+  </section>
+
+  <!-- CITIES -->
+  <section id="cities">
+    <h2 class="section-title">Discover the Cities</h2>
+    <p class="section-description">
+      Get to know five cities in and around Central Florida.
+      Each city has its own attractions, history, and personality.
+    </p>
+
+    <div class="city-container">
+      <div class="city-card">
+        <img class="city-card-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Tampa_Skyline.jpg?width=800" alt="Downtown Tampa skyline along the Hillsborough River">
+        <div class="city-card-body">
+          <h3>Tampa</h3>
+          <p>A lively Gulf Coast city known for its waterfront, historic Ybor City, and Busch Gardens.</p>
+        </div>
+      </div>
+
+      <div class="city-card">
+        <img class="city-card-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Lake_Eola_and_Orlando_skyline.jpg?width=800" alt="Lake Eola and Downtown Orlando skyline">
+        <div class="city-card-body">
+          <h3>Orlando</h3>
+          <p>A popular tourist destination famous for Walt Disney World, Universal Orlando, and other attractions.</p>
+        </div>
+      </div>
+
+      <div class="city-card">
+        <img class="city-card-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Clearwater_Beach,_Florida_(35407253602).jpg?width=800" alt="Clearwater Beach coastline and Gulf waters">
+        <div class="city-card-body">
+          <h3>Clearwater</h3>
+          <p>A coastal city famous for its beautiful beaches, clear water, and waterfront attractions.</p>
+        </div>
+      </div>
+
+      <div class="city-card">
+        <img class="city-card-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Lake_Mirror_Lakeland_Florida_September_2024.jpg?width=800" alt="Lake Mirror and Lakeland skyline">
+        <div class="city-card-body">
+          <h3>Lakeland</h3>
+          <p>A city known for its many lakes, historic buildings, and beautiful parks.</p>
+        </div>
+      </div>
+
+      <div class="city-card">
+        <img class="city-card-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Downtown_St._Petersburg_Florida_from_Marina.png?width=800" alt="Downtown St. Petersburg waterfront and marina">
+        <div class="city-card-body">
+          <h3>St. Petersburg</h3>
+          <p>A sunny waterfront city known for its arts scene, parks, and Salvador Dalí Museum.</p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ATTRACTIONS -->
+  <section class="attractions-section" id="attractions">
+    <h2 class="section-title">Popular Attractions</h2>
+    <p class="section-description">
+      From exciting theme parks to beautiful beaches and museums,
+      Central Florida has something for everyone to explore.
+    </p>
+
+    <div class="attraction-city">
+      <h3>Tampa</h3>
+      <div class="attraction-grid">
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Busch_Gardens_Tampa_Bay.jpg?width=700" alt="Cheetah Hunt roller coaster and Serengeti Express at Busch Gardens Tampa Bay">
+          </div>
+          <div class="attraction-card-body">
+            <h4>Busch Gardens Tampa Bay</h4>
+            <p>Rides, animals, and live shows.</p>
+          </div>
+        </div>
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Florida-aquarium-tampa.jpg?width=700" alt="The Florida Aquarium in Tampa">
+          </div>
+          <div class="attraction-card-body">
+            <h4>The Florida Aquarium</h4>
+            <p>Discover amazing marine life.</p>
+          </div>
+        </div>
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/ZooTampa_at_Lowry_Park_Main_Entrance.jpg?width=700" alt="Main entrance of ZooTampa at Lowry Park">
+          </div>
+          <div class="attraction-card-body">
+            <h4>ZooTampa at Lowry Park</h4>
+            <p>Meet animals from around the world.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="attraction-city">
+      <h3>Orlando</h3>
+      <div class="attraction-grid">
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Cinderella_Castle,_Magic_Kingdom_Walt_Disney_World_(2024).jpg?width=700" alt="Cinderella Castle at Magic Kingdom in Walt Disney World">
+          </div>
+          <div class="attraction-card-body">
+            <h4>Walt Disney World</h4>
+            <p>Theme parks and magical experiences.</p>
+          </div>
+        </div>
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Universal_Globe.jpg?width=700" alt="Universal Studios Globe at Universal Orlando Resort">
+          </div>
+          <div class="attraction-card-body">
+            <h4>Universal Orlando Resort</h4>
+            <p>Thrilling rides and themed worlds.</p>
+          </div>
+        </div>
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Orlando_Science_Center.jpg?width=700" alt="Orlando Science Center building and observatory dome">
+          </div>
+          <div class="attraction-card-body">
+            <h4>Orlando Science Center</h4>
+            <p>Hands-on science and space exhibits.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="attraction-city">
+      <h3>Clearwater</h3>
+      <div class="attraction-grid">
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Clearwater_Beach,_Clearwater,_FL_33767,_USA_-_panoramio_-_William_%E2%80%9CPatrick%E2%80%9D_Ma%E2%80%A6_(6).jpg?width=700" alt="White sand beach at Clearwater Beach">
+          </div>
+          <div class="attraction-card-body">
+            <h4>Clearwater Beach</h4>
+            <p>White sand and Gulf views.</p>
+          </div>
+        </div>
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Bottlenose_dolphin,_Nicholas,_Clearwater_Marine_Aquarium,_Clearwater,_Florida_3.jpg?width=700" alt="Rescued bottlenose dolphin Nicholas at Clearwater Marine Aquarium">
+          </div>
+          <div class="attraction-card-body">
+            <h4>Clearwater Marine Aquarium</h4>
+            <p>Marine animal rescue and care.</p>
+          </div>
+        </div>
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Clearwater-beach-florida-pier-60.jpg?width=700" alt="Pier 60 at Clearwater Beach">
+          </div>
+          <div class="attraction-card-body">
+            <h4>Pier 60</h4>
+            <p>Sunsets, fishing, and fun.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="attraction-city">
+      <h3>Lakeland</h3>
+      <div class="attraction-grid">
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Circle_B_Bar_Reserve_01.jpg?width=700" alt="Oak-lined nature trail at Circle B Bar Reserve in Lakeland">
+          </div>
+          <div class="attraction-card-body">
+            <h4>Circle B Bar Reserve</h4>
+            <p>Trails and Florida wildlife.</p>
+          </div>
+        </div>
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Smyth_Sidewinder_N727R_LKL_29.03.11R_edited-2.jpg?width=700" alt="Aircraft on display at the Florida Air Museum in Lakeland">
+          </div>
+          <div class="attraction-card-body">
+            <h4>Florida Air Museum</h4>
+            <p>Historic aircraft and flight exhibits.</p>
+          </div>
+        </div>
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Hollis_Garden_in_Lakeland,_FL.jpg?width=700" alt="Fountains and formal gardens at Hollis Garden in Lakeland">
+          </div>
+          <div class="attraction-card-body">
+            <h4>Hollis Garden</h4>
+            <p>Flowers, fountains, and lake views.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="attraction-city">
+      <h3>St. Petersburg</h3>
+      <div class="attraction-grid">
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Salvador_Dal%C3%AD_Museum.JPG?width=700" alt="Glass geodesic dome of the Salvador Dalí Museum in St. Petersburg">
+          </div>
+          <div class="attraction-card-body">
+            <h4>Salvador Dalí Museum</h4>
+            <p>Surrealist art by Dalí.</p>
+          </div>
+        </div>
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Sunken_Gardens_Chilean_flamingoes.jpg?width=700" alt="Tropical gardens and flamingoes at Sunken Gardens in St. Petersburg">
+          </div>
+          <div class="attraction-card-body">
+            <h4>Sunken Gardens</h4>
+            <p>Tropical plants and winding paths.</p>
+          </div>
+        </div>
+        <div class="attraction-card">
+          <div class="attraction-img-wrap">
+            <img class="attraction-img" src="https://commons.wikimedia.org/wiki/Special:FilePath/Pier_Point,_St._Pete_Pier,_St._Petersburg,_FL.jpg?width=700" alt="Pier Point building at the St. Pete Pier">
+          </div>
+          <div class="attraction-card-body">
+            <h4>St. Pete Pier</h4>
+            <p>Parks, art, and bay views.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- FLORIDA TRAVEL TIPS -->
+  <section id="travel-tips">
+    <h2 class="section-title">Florida Travel Tips</h2>
+    <p class="section-description">
+      Planning a trip? A little preparation can help you enjoy everything Florida has to offer!
+    </p>
+
+    <div class="travel-grid">
+      <div class="travel-card">
+        <h3>What to Pack</h3>
+        <p>Florida days can be sunny, warm, and sometimes rainy. Bring a few essentials:</p>
+        <ul>
+          <li>Lightweight, breathable clothes</li>
+          <li>Sunscreen, sunglasses, and a hat</li>
+          <li>Comfortable walking shoes and sandals</li>
+          <li>A swimsuit and a reusable water bottle</li>
+          <li>A light rain jacket or compact umbrella</li>
+          <li>A light sweater for cooler evenings</li>
+        </ul>
+      </div>
+
+      <div class="travel-card">
+        <h3>Best Time to Visit</h3>
+        <p>
+          <strong>November through April</strong> is generally a great time to visit,
+          with lower humidity, less rain, and comfortable weather for exploring.
+        </p>
+        <p style="margin-top: 12px;">
+          <strong>May through October</strong> is hotter, more humid, and often brings
+          afternoon thunderstorms. Hurricane season runs from June 1 through
+          November 30, so check forecasts when planning a trip.
+        </p>
+      </div>
+
+      <div class="travel-card">
+        <h3>Check the Weather</h3>
+        <p>
+          Florida weather can change quickly. Check the local forecast before
+          heading to the beach, visiting an attraction, or planning outdoor activities.
+        </p>
+
+        <a class="weather-link"
+           href="https://www.weather.gov/"
+           target="_blank"
+           rel="noopener noreferrer">
+          Visit Weather.gov ↗️
+        </a>
+
+        <a class="weather-link"
+           href="https://weather.com/us/florida/city/orlando/radar"
+           target="_blank"
+           rel="noopener noreferrer">
+          View Orlando Radar ↗️
+        </a>
+      </div>
+    </div>
+  </section>
+
+  <!-- EVENT SPOTLIGHT & MORE EVENTS -->
+  <section id="event-spotlight">
+    <h2 class="section-title">Event Spotlight</h2>
+    <p class="section-description">
+      Every year, Central Florida hosts unforgettable celebrations that bring
+      communities and visitors together.
+    </p>
+
+    <div class="spotlight-card">
+      <img class="spotlight-banner" src="https://commons.wikimedia.org/wiki/Special:FilePath/The_Jose_Gasparilla_pirate_ship.jpg?width=1200" alt="The Jose Gasparilla pirate ship in downtown Tampa">
+
+      <div class="spotlight-content">
+        <div class="spotlight-header">
+          <span class="spotlight-badge">Annual Tampa Tradition</span>
+          <span class="spotlight-meta">Tampa Bay • Held Every January</span>
+        </div>
+
+        <h3>Gasparilla Pirate Festival</h3>
+
+        <p class="spotlight-intro">
+          Celebrated in Tampa since 1904, the Gasparilla Pirate Festival is one of
+          Florida's largest and most colorful traditions. Inspired by the legend of
+          pirate José Gaspar, the celebration features a historic pirate ship invasion
+          across Hillsborough Bay, live music, and a massive parade down Bayshore Boulevard.
+        </p>
+
+        <div class="spotlight-highlights">
+          <div class="highlight-box">
+            <h4>The Pirate Invasion</h4>
+            <p>The 165-foot pirate ship <em>Jose Gasparilla</em> sails into Tampa Bay escorted by hundreds of boats.</p>
+          </div>
+
+          <div class="highlight-box">
+            <h4>Parade of the Pirates</h4>
+            <p>Over 140 floats, marching bands, and pirate krewes toss colorful beads along Bayshore Boulevard.</p>
+          </div>
+
+          <div class="highlight-box">
+            <h4>Family & Art Festivities</h4>
+            <p>Includes the alcohol-free Children's Gasparilla parade, fireworks, and the Gasparilla Festival of the Arts.</p>
+          </div>
+        </div>
+
+        <div class="spotlight-footer">
+          <button type="button" class="celebrate-btn" onclick="launchConfetti()">
+            Launch More Confetti!
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <div class="more-events-wrapper">
+      <h3 class="more-events-title">More Annual Central Florida Events</h3>
+      <p class="more-events-subtitle">
+        From air shows to lakeside light displays, here are other popular events around the region:
+      </p>
+
+      <div class="events-grid">
+        <div class="event-card">
+          <span class="event-tag">Orlando • Fall</span>
+          <h4>EPCOT International Food & Wine Festival</h4>
+          <p>
+            Held at Walt Disney World, this festival celebrates global cuisine, live concerts,
+            and interactive culinary experiences from around the world.
+          </p>
+        </div>
+
+        <div class="event-card">
+          <span class="event-tag">Lakeland • Spring</span>
+          <h4>SUN 'n FUN Aerospace Expo</h4>
+          <p>
+            One of the largest aviation events in the world, featuring thrilling aerobatic
+            air shows, historic aircraft displays, and STEM exhibits.
+          </p>
+        </div>
+
+        <div class="event-card">
+          <span class="event-tag">St. Petersburg • October</span>
+          <h4>SHINE St. Petersburg Mural Festival</h4>
+          <p>
+            Local and international artists transform downtown buildings into vibrant outdoor
+            murals, celebrating St. Pete's thriving arts culture.
+          </p>
+        </div>
+
+        <div class="event-card">
+          <span class="event-tag">Tampa • February</span>
+          <h4>Florida State Fair</h4>
+          <p>
+            A classic annual tradition featuring carnival rides, agricultural exhibits,
+            live entertainment, and famous fair food.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ABOUT -->
+  <section class="about" id="about">
+    <h2 class="section-title">About This Website</h2>
+    <p>
+      This was created by Yazhini Sakthivel and Amayra Shekhawat for FBLA in the 2026-2027 school year.
+    </p>
+  </section>
+
+  <!-- SOURCES -->
+  <section id="sources">
+    <h2 class="section-title">Our Sources</h2>
+    <p class="section-description">
+      References used to research the cities, attractions, events, and photography.
+    </p>
+
+    <table class="sources-table">
+      <thead>
+        <tr>
+          <th>Source</th>
+          <th>Link</th>
+        </tr>
+      </thead>
+
+      <tbody>
+        <tr class="source-category">
+          <td colspan="2">City Sources</td>
+        </tr>
+
+        <tr>
+          <td>City of Orlando</td>
+          <td><a href="https://orlando.gov" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Encyclopædia Britannica</td>
+          <td><a href="https://britannica.com" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>VISIT FLORIDA — Clearwater</td>
+          <td><a href="https://www.visitflorida.com/places-to-go/central-west/clearwater/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>VISIT FLORIDA — St. Petersburg</td>
+          <td><a href="https://www.visitflorida.com/places-to-go/central-west/st-petersburg/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>VISIT FLORIDA — Tampa</td>
+          <td><a href="https://www.visitflorida.com/places-to-go/central-west/tampa/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>VISIT FLORIDA — Lakeland</td>
+          <td><a href="https://www.visitflorida.com/places-to-go/central/lakeland/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+
+        <tr class="source-category">
+          <td colspan="2">Attraction & Event Sources</td>
+        </tr>
+
+        <tr>
+          <td>Busch Gardens Tampa Bay</td>
+          <td><a href="https://buschgardens.com/en/tampa/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>The Florida Aquarium</td>
+          <td><a href="https://www.flaquarium.org/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>ZooTampa at Lowry Park</td>
+          <td><a href="https://zootampa.org/visit/explore/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Walt Disney World</td>
+          <td><a href="https://disneyworld.disney.go.com/destinations/all-parks/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Universal Orlando Resort</td>
+          <td><a href="https://www.universalorlando.com/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Orlando Science Center</td>
+          <td><a href="https://www.osc.org/visit/exhibits/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Clearwater Beach — City of Clearwater</td>
+          <td><a href="https://www.myclearwater.com/Visit-Clearwater-Beach" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Clearwater Marine Aquarium</td>
+          <td><a href="https://www.cmaquarium.org/visit/visit-info/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Pier 60 — City of Clearwater</td>
+          <td><a href="https://www.myclearwater.com/Neighborhood-Map-Locations/Parks-Trails-and-Recreation-Centers/Pier-60-Park" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Circle B Bar Reserve</td>
+          <td><a href="https://www.swfwmd.state.fl.us/recreation/circle-b-bar-reserve" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Florida Air Museum</td>
+          <td><a href="https://floridaairmuseum.org/about/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Hollis Garden — City of Lakeland</td>
+          <td><a href="https://lakelandgov.net/departments/parks-recreation-and-cultural-arts/hollis-garden/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Salvador Dalí Museum</td>
+          <td><a href="https://thedali.org/visit/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Sunken Gardens</td>
+          <td><a href="https://sunkengardens.org/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>St. Pete Pier</td>
+          <td><a href="https://stpetepier.org/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Gasparilla Pirate Festival</td>
+          <td><a href="https://gasparillapiratefest.com/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>EPCOT International Food & Wine Festival</td>
+          <td><a href="https://disneyworld.disney.go.com/events-tours/epcot/epcot-international-food-and-wine-festival/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>SUN 'n FUN Aerospace Expo</td>
+          <td><a href="https://flysnf.org/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>SHINE St. Petersburg Mural Festival</td>
+          <td><a href="https://stpeteartsalliance.org/shine-mural-festival" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Florida State Fair</td>
+          <td><a href="https://floridastatefair.com/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+
+        <tr class="source-category">
+          <td colspan="2">Travel, Weather & Photography Sources</td>
+        </tr>
+
+        <tr>
+          <td>VISIT FLORIDA — Weather Tips</td>
+          <td><a href="https://www.visitflorida.com/more/international-travel-tips/weather-myths/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>National Weather Service</td>
+          <td><a href="https://www.weather.gov/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Weather.com — Orlando Radar</td>
+          <td><a href="https://weather.com/us/florida/city/orlando/radar" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Wikimedia Commons — Creative Commons & Public Domain Photography</td>
+          <td><a href="https://commons.wikimedia.org/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>Unsplash — Florida Sunset Palm Trees Photography</td>
+          <td><a href="https://unsplash.com/" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+        <tr>
+          <td>U.S. Customs & Border Protection — <em>Jose Gasparilla</em> Ship Photo (Jerry Glaser)</td>
+          <td><a href="https://commons.wikimedia.org/wiki/File:The_Jose_Gasparilla_pirate_ship.jpg" target="_blank" rel="noopener noreferrer">Open ↗️</a></td>
+        </tr>
+      </tbody>
+    </table>
+  </section>
+
+  <!-- FOOTER -->
+  <footer>
+    <p>Explore Central Florida | Discover Something New</p>
+  </footer>
+
+  <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+
+  <script>
+    // FALLBACK FOR IMAGES (IN CASE OF NETWORK RESTRICTIONS)
+    document.querySelectorAll('img').forEach(img => {
+      img.addEventListener('error', function() {
+        if (this.parentElement && this.parentElement.classList.contains('attraction-img-wrap')) {
+          this.parentElement.style.display = 'none';
+        } else {
+          this.style.display = 'none';
+        }
+      });
+    });
+
+    // DROPDOWN MENU
+    const dropdown = document.getElementById('explore-dropdown');
+    const dropdownToggle = dropdown.querySelector('.dropdown-toggle');
+
+    dropdownToggle.addEventListener('click', function(e) {
+      e.stopPropagation();
+      const isOpen = dropdown.classList.toggle('open');
+      dropdownToggle.setAttribute('aria-expanded', isOpen);
+    });
+
+    dropdown.querySelectorAll('.dropdown-menu a').forEach(link => {
+      link.addEventListener('click', function() {
+        dropdown.classList.remove('open');
+        dropdownToggle.setAttribute('aria-expanded', 'false');
+      });
+    });
+
+    document.addEventListener('click', function(e) {
+      if (!dropdown.contains(e.target)) {
+        dropdown.classList.remove('open');
+        dropdownToggle.setAttribute('aria-expanded', 'false');
+      }
+    });
+
+    // CREATE THE MAP
+    const map = L.map('map').setView([28.1, -81.8], 8);
+
+    L.tileLayer(
+      'https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}',
+      {
+        attribution: 'Tiles © Esri',
+        maxZoom: 19
+      }
+    ).addTo(map);
+
+    const cities = [
+      {
+        name: "Tampa",
+        coords: [27.9506, -82.4572],
+        description: "A lively Gulf Coast city known for its waterfront, historic Ybor City, and Busch Gardens."
+      },
+      {
+        name: "Orlando",
+        coords: [28.5383, -81.3792],
+        description: "A popular tourist destination famous for Walt Disney World, Universal Orlando, and other attractions."
+      },
+      {
+        name: "Clearwater",
+        coords: [27.9659, -82.8001],
+        description: "A coastal city famous for its beautiful beaches, clear water, and waterfront attractions."
+      },
+      {
+        name: "Lakeland",
+        coords: [28.0395, -81.9498],
+        description: "A city known for its many lakes, historic buildings, and beautiful parks."
+      },
+      {
+        name: "St. Petersburg",
+        coords: [27.7676, -82.6403],
+        description: "A sunny waterfront city known for its arts scene, parks, and waterfront attractions."
+      }
+    ];
+
+    cities.forEach(city => {
+      const marker = L.marker(city.coords, {
+        icon: L.divIcon({
+          className: '',
+          html: '<div class="city-dot"></div>',
+          iconSize: [15, 15],
+          iconAnchor: [7.5, 7.5]
+        })
+      }).addTo(map);
+
+      const popupContent = `
+        <div class="city-popup">
+          <h2>${city.name}</h2>
+          <p>${city.description}</p>
+        </div>
+      `;
+
+      marker.bindPopup(popupContent);
+
+      marker.on('mouseover', function() {
+        this.openPopup();
+      });
+
+      marker.on('mouseout', function() {
+        this.closePopup();
+      });
+    });
+
+    window.addEventListener('load', function() {
+      setTimeout(() => map.invalidateSize(), 250);
+    });
+
+    document.querySelectorAll('a[href="#map-section"]').forEach(link => {
+      link.addEventListener('click', function() {
+        setTimeout(() => map.invalidateSize(), 200);
+      });
+    });
+
+    // CONFETTI ANIMATION
+    const canvas = document.getElementById('confetti-canvas');
+    const ctx = canvas.getContext('2d');
+    let confettiPieces = [];
+    let animationId = null;
+
+    function resizeCanvas() {
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+    }
+
+    window.addEventListener('resize', resizeCanvas);
+    resizeCanvas();
+
+    const confettiColors = [
+      '#e98773',
+      '#3d91c9',
+      '#e5a93c',
+      '#123b5d',
+      '#4cc9a6',
+      '#f4d35e'
+    ];
+
+    function launchConfetti() {
+      resizeCanvas();
+
+      for (let i = 0; i < 130; i++) {
+        confettiPieces.push({
+          x: Math.random() * canvas.width,
+          y: -20 - Math.random() * 250,
+          w: 8 + Math.random() * 7,
+          h: 6 + Math.random() * 9,
+          color: confettiColors[Math.floor(Math.random() * confettiColors.length)],
+          speedY: 2.8 + Math.random() * 4.2,
+          speedX: (Math.random() - 0.5) * 3,
+          rotation: Math.random() * 360,
+          rotationSpeed: (Math.random() - 0.5) * 8,
+          shape: Math.random() > 0.35 ? 'rect' : 'circle'
+        });
+      }
+
+      if (!animationId) {
+        animateConfetti();
+      }
+    }
+
+    function animateConfetti() {
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+      for (let i = confettiPieces.length - 1; i >= 0; i--) {
+        const p = confettiPieces[i];
+
+        p.y += p.speedY;
+        p.x += p.speedX + Math.sin(p.y * 0.03) * 0.8;
+        p.rotation += p.rotationSpeed;
+
+        ctx.save();
+        ctx.translate(p.x, p.y);
+        ctx.rotate((p.rotation * Math.PI) / 180);
+        ctx.fillStyle = p.color;
+
+        if (p.shape === 'rect') {
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        } else {
+          ctx.beginPath();
+          ctx.arc(0, 0, p.w / 2, 0, Math.PI * 2);
+          ctx.fill();
+        }
+
+        ctx.restore();
+
+        if (p.y > canvas.height + 20) {
+          confettiPieces.splice(i, 1);
+        }
+      }
+
+      if (confettiPieces.length > 0) {
+        animationId = requestAnimationFrame(animateConfetti);
+      } else {
+        animationId = null;
+      }
+    }
+
+    // TRIGGER CONFETTI WHEN EVENT SPOTLIGHT APPEARS
+    let spotlightTriggered = false;
+    const spotlightSection = document.getElementById('event-spotlight');
+
+    function checkSpotlightScroll() {
+      const rect = spotlightSection.getBoundingClientRect();
+
+      const inView =
+        rect.top < window.innerHeight * 0.75 &&
+        rect.bottom > window.innerHeight * 0.25;
+
+      if (inView && !spotlightTriggered) {
+        launchConfetti();
+        spotlightTriggered = true;
+      } else if (!inView) {
+        spotlightTriggered = false;
+      }
+    }
+
+    window.addEventListener('scroll', checkSpotlightScroll, { passive: true });
+
+    document.getElementById('spotlight-nav-link').addEventListener('click', function() {
+      setTimeout(launchConfetti, 350);
+    });
+  </script>
+
+</body>
+</html>
